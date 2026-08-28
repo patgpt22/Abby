@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DocX to PPTX Converter & Editor</title>
+
+  <!-- Tailwind CSS for UI styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Mammoth.js for rendering DOCX to HTML -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- PptxGenJS for creating PPTX files in browser -->
+  <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+
+  <style>
+    /* Styling for document content selection */
+    #doc-preview ::selection {
+      background-color: #fef08a;
+      color: #000;
+    }
+    /* Draggable popover styles */
+    #popover {
+      touch-action: none;
+      user-select: none;
+    }
+    .selected-block-highlight {
+      outline: 2px dashed #2563eb;
+      background-color: #eff6ff;
+    }
+    /* Editable preview area styling */
+    #doc-preview[contenteditable="true"] {
+      outline: none;
+    }
+    #doc-preview img {
+      max-width: 100%;
+      height: auto;
+      cursor: pointer;
+      display: inline-block;
+      margin: 0.5rem 0;
+    }
+    #doc-preview img.img-selected {
+      outline: 3px solid #2563eb;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 flex flex-col font-sans">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white p-4 shadow-md flex justify-between items-center">
+    <div class="flex items-center space-x-3">
+      <div class="bg-blue-600 p-2 rounded">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1.01 1.01 0 01.707.293l5.414 5.414a1.01 1.01 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold">DocX to PPTX Converter</h1>
+        <p class="text-xs text-slate-400">Windows 8.1+ & Web Compatibility Workspace</p>
+      </div>
+    </div>
+    <button id="generate-ppt-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded shadow transition flex items-center space-x-2">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8m-5 5h2.586a1 1 0 01.707.293l2.414 2.414a1 1 0 00.707.293h3.172a1 1 0 00.707-.293l2.414-2.414a1 1 0 01.707-.293H20"></path></svg>
+      <span>Export PowerPoint Presentation</span>
+    </button>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex overflow-hidden p-4 gap-4">
+
+    <!-- Controls & Global Options Panel -->
+    <aside class="w-80 bg-white rounded-lg shadow p-4 flex flex-col gap-4 overflow-y-auto">
+      <h2 class="text-lg font-bold border-b pb-2 text-slate-700">1. Setup & Formatting</h2>
+      
+      <!-- File Loader -->
+      <div>
+        <label class="block text-sm font-medium mb-1 text-slate-600">Choose Word Document (.docx)</label>
+        <input type="file" id="docx-file-input" accept=".docx" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border rounded-md" />
+      </div>
+
+      <!-- Formatting Controls -->
+      <div class="space-y-3 pt-2">
+        <h3 class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Global Slide Styles</h3>
+        
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">Slide Background Color</label>
+          <input type="color" id="bg-color-picker" value="#ffffff" class="w-full h-8 rounded border p-1 cursor-pointer">
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">Default Font Size (pt)</label>
+          <input type="number" id="font-size-input" value="18" min="10" max="72" class="w-full border rounded px-3 py-1 text-sm">
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-600 mb-1">Base Line Spacing</label>
+          <select id="line-spacing-select" class="w-full border rounded px-3 py-1 text-sm bg-white">
+            <option value="1.0">1.0 (Single)</option>
+            <option value="1.15" selected>1.15 (Default)</option>
+            <option value="1.5">1.5 (1.5 lines)</option>
+            <option value="2.0">2.0 (Double)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Mode Instructions -->
+      <div class="mt-auto bg-amber-50 border border-amber-200 rounded p-3 text-xs text-amber-800 space-y-1">
+        <p class="font-bold flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          How to select content:
+        </p>
+        <p>1. Edit document directly if needed.</p>
+        <p>2. Select text or click an image.</p>
+        <p>3. Press <kbd class="px-1 py-0.5 bg-amber-200 rounded">Ctrl</kbd> to open popover controls.</p>
+      </div>
+    </aside>
+
+    <!-- Document Viewer -->
+    <section class="flex-1 bg-white rounded-lg shadow p-6 overflow-y-auto relative" id="doc-container">
+      <div id="doc-placeholder" class="h-full flex flex-col items-center justify-center text-slate-400">
+        <svg class="w-16 h-16 mb-2 stroke-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+        <p class="text-lg">Upload a `.docx` file to preview, edit, and format presentation content.</p>
+      </div>
+      <!-- Requirement 4: Editable Document Viewer -->
+      <div id="doc-preview" contenteditable="true" class="hidden prose max-w-none text-slate-800 focus:outline-none"></div>
+    </section>
+  </main>
+
+  <!-- Floating Draggable Popover Control -->
+  <div id="popover" class="hidden fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white rounded-xl shadow-2xl p-4 w-80 border border-slate-700 z-50">
+    <!-- Popover Drag Bar -->
+    <div id="popover-header" class="flex justify-between items-center cursor-move border-b border-slate-700 pb-2 mb-3">
+      <div class="flex items-center gap-2 text-xs font-semibold uppercase text-slate-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"></path></svg>
+        <span>Block Settings</span>
+      </div>
+      <button id="popover-close-btn" class="text-slate-400 hover:text-white">&times;</button>
+    </div>
+
+    <!-- Popover Inputs -->
+    <div class="space-y-3 text-sm">
+      <!-- Feature B.i: Slide Assignment -->
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Target Slide Number</label>
+        <input type="number" id="popover-slide-num" min="1" placeholder="Null (Unassigned)" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white focus:outline-none focus:border-blue-500">
+      </div>
+
+      <!-- Feature B.ii: Mark as Reusable -->
+      <div class="flex items-center gap-2 pt-1">
+        <input type="checkbox" id="popover-mark-reusable" class="rounded bg-slate-800 border-slate-600 text-blue-600">
+        <label for="popover-mark-reusable" class="text-xs text-slate-300 cursor-pointer">Mark selection as Reusable Content</label>
+      </div>
+
+      <!-- Feature B.iii: Reused Content Dropdown -->
+      <div>
+        <label class="block text-xs text-slate-300 mb-1">Append Reusable Content</label>
+        <select id="popover-reused-select" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-white text-xs focus:outline-none">
+          <option value="">None</option>
+        </select>
+      </div>
+
+      <!-- Buttons -->
+      <div class="flex flex-col gap-2 pt-2">
+        <!-- Feature B.iv: Confirm Block Action -->
+        <button id="popover-confirm-btn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-1.5 rounded transition text-xs">Confirm Block Assignment</button>
+        <!-- Feature B.v: Complete & Generate Presentation -->
+        <button id="popover-generate-btn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-1.5 rounded transition text-xs">Generate Presentation Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // App State Management
+    const state = {
+      assignedBlocks: [], // Array of block objects
+      reusableBlocks: [], // Registered reusable snippets
+      currentSelection: null
+    };
+
+    // DOM References
+    const docInput = document.getElementById('docx-file-input');
+    const docPreview = document.getElementById('doc-preview');
+    const docPlaceholder = document.getElementById('doc-placeholder');
+    const popover = document.getElementById('popover');
+    const popoverHeader = document.getElementById('popover-header');
+    const slideNumInput = document.getElementById('popover-slide-num');
+    const markReusableCheck = document.getElementById('popover-mark-reusable');
+    const reusedSelect = document.getElementById('popover-reused-select');
+
+    // 1. DOCX Reader Execution
+    docInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const arrayBuffer = await file.arrayBuffer();
+      // Enable base64 image parsing from docx
+      const result = await mammoth.convertToHtml({ arrayBuffer }, {
+        convertImage: mammoth.images.imgElement(function(image) {
+          return image.read("base64").then(function(imageBuffer) {
+            return {
+              src: "data:" + image.contentType + ";base64," + imageBuffer
+            };
+          });
+        })
+      });
+      
+      docPreview.innerHTML = result.value;
+      docPlaceholder.classList.add('hidden');
+      docPreview.classList.remove('hidden');
+      attachImageClickHandlers();
+    });
+
+    // Requirement 3: Support Image Selection
+    function attachImageClickHandlers() {
+      docPreview.querySelectorAll('img').forEach(img => {
+        img.addEventListener('click', (e) => {
+          e.stopPropagation();
+          docPreview.querySelectorAll('img').forEach(i => i.classList.remove('img-selected'));
+          img.classList.add('img-selected');
+          
+          state.currentSelection = {
+            type: 'image',
+            src: img.src,
+            element: img
+          };
+        });
+      });
+    }
+
+    // Requirement 1: Popover appears when Control key is pressed DOWN AFTER selection
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Control' || e.key === 'ControlLeft' || e.key === 'ControlRight') {
+        const selection = window.getSelection();
+        const hasTextSelection = selection && !selection.isCollapsed && docPreview.contains(selection.anchorNode);
+        
+        const selectedImg = docPreview.querySelector('img.img-selected');
+
+        if (hasTextSelection) {
+          const range = selection.getRangeAt(0);
+          const container = document.createElement('div');
+          container.appendChild(range.cloneContents());
+
+          state.currentSelection = {
+            type: 'text',
+            text: selection.toString().trim(),
+            html: container.innerHTML,
+            range: range.cloneRange()
+          };
+          
+          openPopover();
+        } else if (selectedImg && state.currentSelection && state.currentSelection.type === 'image') {
+          openPopover();
+        }
+      }
+    });
+
+    function openPopover() {
+      slideNumInput.value = '';
+      markReusableCheck.checked = false;
+      popover.classList.remove('hidden');
+    }
+
+    // Floating Popover Dragging Capability
+    let isDragging = false;
+    let offsetX = 0, offsetY = 0;
+
+    popoverHeader.addEventListener('mousedown', startDrag);
+    popoverHeader.addEventListener('touchstart', startDrag, { passive: false });
+
+    function startDrag(e) {
+      isDragging = true;
+      const clientX = e.clientX || e.touches[0].clientX;
+      const clientY = e.clientY || e.touches[0].clientY;
+      const rect = popover.getBoundingClientRect();
+      offsetX = clientX - rect.left;
+      offsetY = clientY - rect.top;
+
+      document.addEventListener('mousemove', onDrag);
+      document.addEventListener('touchmove', onDrag, { passive: false });
+      document.addEventListener('mouseup', stopDrag);
+      document.addEventListener('touchend', stopDrag);
+    }
+
+    function onDrag(e) {
+      if (!isDragging) return;
+      if (e.preventDefault) e.preventDefault();
+      const clientX = e.clientX || e.touches[0].clientX;
+      const clientY = e.clientY || e.touches[0].clientY;
+      
+      popover.style.left = `${clientX - offsetX}px`;
+      popover.style.top = `${clientY - offsetY}px`;
+      popover.style.transform = 'none';
+    }
+
+    function stopDrag() {
+      isDragging = false;
+      document.removeEventListener('mousemove', onDrag);
+      document.removeEventListener('touchmove', onDrag);
+    }
+
+    document.getElementById('popover-close-btn').onclick = () => popover.classList.add('hidden');
+
+    // Register Block Configurations
+    document.getElementById('popover-confirm-btn').onclick = () => {
+      if (!state.currentSelection) return;
+
+      const slideNum = parseInt(slideNumInput.value) || null;
+      const isReusable = markReusableCheck.checked;
+      const attachedReusableId = reusedSelect.value;
+
+      const block = {
+        id: 'block_' + Date.now(),
+        type: state.currentSelection.type,
+        text: state.currentSelection.text || '',
+        src: state.currentSelection.src || null,
+        html: state.currentSelection.html || '',
+        slideNum: slideNum,
+        attachedReusableId: attachedReusableId || null
+      };
+
+      state.assignedBlocks.push(block);
+
+      // Register Reusable snippet
+      if (isReusable) {
+        state.reusableBlocks.push(block);
+        const opt = document.createElement('option');
+        opt.value = block.id;
+        opt.textContent = block.type === 'image' ? '[Image Block]' : (block.text.substring(0, 30) + '...');
+        reusedSelect.appendChild(opt);
+      }
+
+      popover.classList.add('hidden');
+      alert(`Block mapped to Slide ${slideNum || 'Unassigned'}`);
+    };
+
+    // PowerPoint Generation Engine
+    document.getElementById('generate-ppt-btn').onclick = generatePowerPoint;
+    document.getElementById('popover-generate-btn').onclick = generatePowerPoint;
+
+    function generatePowerPoint() {
+      // Requirement 5: Only assigned document contents appear in slides
+      if (state.assignedBlocks.length === 0) {
+        alert('Please select and confirm at least one block of document content first.');
+        return;
+      }
+
+      const pptx = new PptxGenJS();
+      const bgColor = document.getElementById('bg-color-picker').value;
+      const baseFontSize = parseInt(document.getElementById('font-size-input').value) || 18;
+      const baseLineSpacing = parseFloat(document.getElementById('line-spacing-select').value) || 1.15;
+
+      // Group blocks by Slide Number
+      const slidesMap = {};
+      state.assignedBlocks.forEach(block => {
+        if (!block.slideNum) return; // Skip unassigned blocks
+        const slideIdx = block.slideNum;
+        if (!slidesMap[slideIdx]) slidesMap[slideIdx] = [];
+        slidesMap[slideIdx].push(block);
+      });
+
+      const slideNumbers = Object.keys(slidesMap).sort((a,b) => a - b);
+      if (slideNumbers.length === 0) {
+        alert('No blocks have been assigned to a valid slide number.');
+        return;
+      }
+
+      // Construct Slides
+      slideNumbers.forEach(slideNum => {
+        const slide = pptx.addSlide();
+        slide.background = { color: bgColor };
+
+        let combinedText = '';
+        const imagesToAdd = [];
+
+        slidesMap[slideNum].forEach(block => {
+          if (block.type === 'text') {
+            combinedText += block.text + '\n\n';
+          } else if (block.type === 'image') {
+            imagesToAdd.push(block.src);
+          }
+          
+          // Requirement 2: Attached reusable content ONLY if requested on this block
+          if (block.attachedReusableId) {
+            const reused = state.reusableBlocks.find(r => r.id === block.attachedReusableId);
+            if (reused) {
+              if (reused.type === 'text') {
+                combinedText += `[Reused]: ${reused.text}\n\n`;
+              } else if (reused.type === 'image') {
+                imagesToAdd.push(reused.src);
+              }
+            }
+          }
+        });
+
+        // Add text content if present
+        if (combinedText.trim().length > 0) {
+          let adjustedSpacing = baseLineSpacing;
+          if (combinedText.length > 500) {
+            adjustedSpacing = Math.max(0.85, baseLineSpacing * 0.85);
+          }
+
+          slide.addText(combinedText.trim(), {
+            x: 0.5,
+            y: 0.5,
+            w: imagesToAdd.length > 0 ? '50%' : '90%',
+            h: '85%',
+            fontSize: baseFontSize,
+            lineSpacing: adjustedSpacing * baseFontSize,
+            color: '363636',
+            valign: 'top',
+            wrap: true
+          });
+        }
+
+        // Add image content if present
+        imagesToAdd.forEach((imgSrc, idx) => {
+          slide.addImage({
+            data: imgSrc,
+            x: combinedText.trim().length > 0 ? 5.5 : 1.0 + (idx * 0.2),
+            y: 0.5 + (idx * 0.2),
+            w: 4.0,
+            h: 3.0
+          });
+        });
+      });
+
+      // Export File
+      pptx.writeFile({ fileName: `Generated_Presentation_${Date.now()}.pptx` });
+    }
+  </script>
+</body>
+</html>
